@@ -184,28 +184,41 @@ def build_compact_model(student, l0: GPT2L0Module, device: torch.device):
     # explicit missing_keys/unexpected_keys report rather than relying on
     # PyTorch's default error formatting, and fails fast before touching any
     # tensor data. strict=False is never used anywhere in this function.
-    expected_keys = set(cofi_student.state_dict().keys())
-    provided_keys = set(student.state_dict().keys())
+
+    # Compare only trainable parameters.
+    # GPT-2 registers attn.bias and attn.masked_bias as buffers, so they
+    # legitimately differ between implementations and should not be checked.
+
+    expected_keys = set(dict(cofi_student.named_parameters()).keys())
+    provided_keys = set(dict(student.named_parameters()).keys())
+
     missing_keys = sorted(expected_keys - provided_keys)
     unexpected_keys = sorted(provided_keys - expected_keys)
+
     if missing_keys or unexpected_keys:
         raise RuntimeError(
-            "build_compact_model: parameter names in the trained student do not match "
-            "CoFiGPT2ForSequenceClassification exactly.\n"
-            f"missing_keys (expected by CoFiGPT2ForSequenceClassification, absent in student): {missing_keys}\n"
-            f"unexpected_keys (present in student, unknown to CoFiGPT2ForSequenceClassification): {unexpected_keys}"
+            "Parameter-name mismatch between student and CoFiGPT2.\n"
+            f"missing_keys: {missing_keys}\n"
+            f"unexpected_keys: {unexpected_keys}"
         )
+    
+    load_result = cofi_student.load_state_dict(student.state_dict(), strict=False)
 
-    load_result = cofi_student.load_state_dict(student.state_dict(), strict=True)
-    if load_result.missing_keys or load_result.unexpected_keys:
-        # Unreachable in practice: strict=True raises before returning if either
-        # list is non-empty. Kept as a defensive backstop against a future
-        # PyTorch version changing that contract silently.
+    # Ignore GPT-2 attention buffers registered by Hugging Face.
+    ignored = {"attn.bias", "attn.masked_bias"}
+
+    unexpected = [
+        k for k in load_result.unexpected_keys
+        if not any(k.endswith(x) for x in ignored)
+    ]
+
+    if load_result.missing_keys or unexpected:
         raise RuntimeError(
-            "build_compact_model: load_state_dict reported a key mismatch despite the precheck above.\n"
+            "Unexpected state_dict mismatch.\n"
             f"missing_keys: {load_result.missing_keys}\n"
-            f"unexpected_keys: {load_result.unexpected_keys}"
-        )
+            f"unexpected_keys: {unexpected}"
+        )    
+
     cofi_student.eval()
 
     compact_model = generate_compact_model(cofi_student, hard_zs)

@@ -1,0 +1,68 @@
+# Task configs for GPT-2 CoFi sweeps.
+#
+# Dataset identity, HF dataset/subset names, text/label fields, and the
+# train_subset=20000 cap come from the FNN_PRUNING_GPT2_{SST2,QNLI,AGNEWZ}
+# notebooks. Training hyperparameters (learning_rate, num_train_epochs,
+# train_batch_size, weight_decay, warmup_steps, max_length, seed) are the
+# values explicitly specified for this project:
+#   Learning rate = 2e-5, Epochs = 3, Batch size = 8, Weight decay = 0.01,
+#   Warmup steps = 500, Max length = 128, Seed = 42.
+# alpha/beta/gamma from the notebooks' FFN-pruning grid search are NOT used
+# anywhere in this project -- they belong to a different pruning method and
+# are intentionally not implemented (see run_sweep.py's own alpha/beta/gamma,
+# which are the CoFi distillation/Lagrangian hyperparameters and are
+# unrelated to the notebooks' grid).
+
+sst2:
+  hf_dataset: glue
+  hf_subset: sst2
+  text_fields: [sentence]
+  label_field: label
+  num_labels: 2
+  train_split: train
+  eval_split: validation
+  max_length: 128
+  train_batch_size: 8
+  eval_batch_size: 8
+  learning_rate: 2.0e-5
+  num_train_epochs: 3
+  weight_decay: 0.01
+  warmup_steps: 500
+  seed: 42
+  train_subset: 20000
+
+qnli:
+  hf_dataset: glue
+  hf_subset: qnli
+  text_fields: [question, sentence]
+  label_field: label
+  num_labels: 2
+  train_split: train
+  eval_split: validation
+  max_length: 128
+  train_batch_size: 8
+  eval_batch_size: 8
+  learning_rate: 2.0e-5
+  num_train_epochs: 3
+  weight_decay: 0.01
+  warmup_steps: 500
+  seed: 42
+  train_subset: 20000
+
+ag_news:
+  hf_dataset: ag_news
+  hf_subset: null
+  text_fields: [text]
+  label_field: label
+  num_labels: 4
+  train_split: train
+  eval_split: test
+  max_length: 128
+  train_batch_size: 8
+  eval_batch_size: 8
+  learning_rate: 2.0e-5
+  num_train_epochs: 3
+  weight_decay: 0.01
+  warmup_steps: 500
+  seed: 42
+  train_subset: 20000
